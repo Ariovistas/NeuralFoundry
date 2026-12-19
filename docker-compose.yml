@@ -1,0 +1,15 @@
+services:
+  neuralfoundry:
+    build: .
+    image: neuralfoundry:1.0.0
+    # Published on loopback only: the workbench is a single-user local tool.
+    ports:
+      - "127.0.0.1:8770:8770"
+    volumes:
+      - nf-data:/data
+    environment:
+      NF_SEED_DEMO: "1"
+    restart: unless-stopped
+
+volumes:
+  nf-data:

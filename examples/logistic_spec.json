@@ -1,0 +1,12 @@
+{
+  "dataset_version": "dv_REPLACE",
+  "split_id": "sp_REPLACE",
+  "excluded_columns": [
+    "customer_id"
+  ],
+  "model": {
+    "kind": "logistic",
+    "C": 1.0
+  },
+  "seed": 7
+}

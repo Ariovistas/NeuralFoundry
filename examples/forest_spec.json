@@ -1,0 +1,9 @@
+{
+  "dataset_version": "dv_REPLACE",
+  "split_id": "sp_REPLACE",
+  "excluded_columns": ["customer_id"],
+  "model": {"kind": "forest", "n_estimators": 60, "max_depth": 8, "min_samples_leaf": 5},
+  "calibration": {"method": "temperature", "fitted_on": "validation"},
+  "threshold": {"selected_on": "validation", "objective": "macro_f1"},
+  "seed": 7
+}

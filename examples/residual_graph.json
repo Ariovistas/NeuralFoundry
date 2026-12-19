@@ -1,0 +1,49 @@
+{
+  "nodes": [
+    {
+      "id": "x",
+      "op": "Input"
+    },
+    {
+      "id": "proj",
+      "op": "Linear",
+      "in": [
+        "x"
+      ],
+      "out_features": 32
+    },
+    {
+      "id": "h",
+      "op": "Linear",
+      "in": [
+        "proj"
+      ],
+      "out_features": 32
+    },
+    {
+      "id": "act",
+      "op": "GELU",
+      "in": [
+        "h"
+      ]
+    },
+    {
+      "id": "res",
+      "op": "Add",
+      "in": [
+        "proj",
+        "act"
+      ]
+    },
+    {
+      "id": "logit",
+      "op": "Linear",
+      "in": [
+        "res"
+      ],
+      "out_features": 1
+    }
+  ],
+  "output": "logit",
+  "head": "binary"
+}

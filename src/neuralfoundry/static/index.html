@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuralFoundry workbench</title>
+<style>
+  :root { --bg:#0d1117; --panel:#151b24; --panel2:#1b2330; --line:#283244; --text:#e6e9ef; --muted:#8e98a8;
+          --accent:#6aa8ff; --accent2:#b48cff; --ok:#5cc58a; --warn:#e8b44c; --bad:#ef6b6b; --c3:#4fd1c5; }
+  * { box-sizing:border-box }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text) }
+  header { display:flex; gap:18px; align-items:center; padding:10px 18px; border-bottom:1px solid var(--line); background:#0b0f15 }
+  header h1 { font-size:17px; margin:0; letter-spacing:.01em } header h1 b { color:var(--accent) }
+  nav { display:flex; gap:4px; flex-wrap:wrap }
+  nav button { background:none; border:1px solid transparent; color:var(--muted); padding:6px 11px; border-radius:7px; cursor:pointer; font:inherit }
+  nav button:hover { color:var(--text) } nav button[aria-selected="true"] { color:var(--text); background:var(--panel2); border-color:var(--line) }
+  .spacer { flex:1 } .muted { color:var(--muted) } .small { font-size:12px } .mono { font-family:ui-monospace, Consolas, monospace; font-size:12px }
+  main { padding:18px; max-width:1400px; margin:0 auto }
+  .grid { display:grid; gap:14px } .g2 { grid-template-columns:repeat(2, minmax(0,1fr)) } .g3 { grid-template-columns:repeat(3, minmax(0,1fr)) }
+  .g4 { grid-template-columns:repeat(4, minmax(0,1fr)) } .side { grid-template-columns:340px minmax(0,1fr) }
+  @media (max-width: 1000px) { .g2, .g3, .g4, .side { grid-template-columns:1fr } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; min-width:0 }
+  .card h2 { font-size:12px; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); margin:0 0 10px; font-weight:600 }
+  .card h3 { font-size:14px; margin:14px 0 6px }
+  .stat { font-size:26px; font-weight:600; font-variant-numeric:tabular-nums } .stat small { font-size:12px; color:var(--muted); font-weight:400; display:block }
+  table { border-collapse:collapse; width:100%; font-size:13px } th, td { padding:5px 7px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top }
+  th { color:var(--muted); font-weight:500 } td.num, th.num { text-align:right; font-variant-numeric:tabular-nums }
+  tr.pick { cursor:pointer } tr.pick:hover td { background:var(--panel2) } tr.sel td { background:#1d2a3d }
+  .tag { display:inline-block; padding:0 7px; border-radius:10px; font-size:11px; border:1px solid var(--line); white-space:nowrap }
+  .tag.ok { color:var(--ok); border-color:var(--ok) } .tag.warn { color:var(--warn); border-color:var(--warn) } .tag.bad { color:var(--bad); border-color:var(--bad) }
+  .tag.info { color:var(--accent); border-color:var(--accent) }
+  select, input, textarea { background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:7px; padding:6px 8px; font:inherit }
+  textarea { width:100%; font-family:ui-monospace, Consolas, monospace; font-size:12px; min-height:240px }
+  button.act { background:var(--accent); color:#06101f; border:none; border-radius:7px; padding:7px 13px; font:inherit; font-weight:600; cursor:pointer }
+  button.act.ghost { background:none; color:var(--text); border:1px solid var(--line) } button.act:disabled { opacity:.5; cursor:default }
+  svg text { fill:var(--muted); font-size:10px } svg .lbl { fill:var(--text); font-size:11px }
+  .legend { display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-top:4px }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px }
+  .note { font-size:12px; color:var(--muted); border-left:3px solid var(--line); padding:2px 8px; margin:8px 0 }
+  .bar { height:8px; border-radius:4px; background:var(--accent) }
+  .gallery { display:grid; grid-template-columns:repeat(6, 1fr); gap:8px } .gallery figure { margin:0; text-align:center }
+  .gallery img { width:100%; image-rendering:pixelated; border-radius:6px; border:1px solid var(--line) } .gallery figcaption { font-size:11px; color:var(--muted) }
+  .err { color:var(--bad) } .flex { display:flex; gap:10px; align-items:center; flex-wrap:wrap }
+  .empty { padding:24px; text-align:center; color:var(--muted) }
+</style>
+</head>
+<body>
+<header>
+  <h1><b>Neural</b>Foundry</h1>
+  <nav role="tablist" id="tabs"></nav>
+  <span class="spacer"></span>
+  <span class="muted small" id="status">loopback only</span>
+</header>
+<main id="view"><div class="empty">Loading…</div></main>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => { const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) { if (k === "class") n.className = v; else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v); }
+  for (const k of kids.flat()) if (k !== null && k !== undefined) n.append(k instanceof Node ? k : document.createTextNode(String(k))); return n; };
+const NS = "http://www.w3.org/2000/svg";
+const sv = (tag, attrs = {}, ...kids) => { const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); for (const k of kids) n.append(k instanceof Node ? k : document.createTextNode(String(k))); return n; };
+const f = (x, d = 3) => x === null || x === undefined || Number.isNaN(x) ? "–" : Number(x).toFixed(d);
+const pct = (x) => x === null || x === undefined ? "–" : (100 * x).toFixed(1) + "%";
+const TONE = { SUCCEEDED:"ok", COMPLETE:"ok", accepted:"ok", ready:"ok", pass:"ok", ok:"ok", qualified_candidate:"ok",
+  QUEUED:"info", RUNNING:"info", candidate:"info", PRUNED:"warn", INTERRUPTED:"warn", CANCELLED:"warn", warning:"warn", warn:"warn",
+  needs_acknowledgement:"warn", FAILED:"bad", rejected:"bad", blocked:"bad", critical:"bad", fail:"bad" };
+const tag = (s) => el("span", { class: "tag " + (TONE[s] || "") }, s ?? "–");
+const COLORS = ["#6aa8ff", "#b48cff", "#4fd1c5", "#e8b44c", "#ef6b6b", "#5cc58a"];
+let TOKEN = null;
+const api = async (p, opts = {}) => {
+  const r = await fetch("/api/v1" + p, opts);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.message || body.detail || body.error || r.status);
+  return body;
+};
+const post = async (p, body) => {
+  if (!TOKEN) TOKEN = (await api("/session")).token;
+  return api(p, { method: "POST", headers: { "Content-Type": "application/json", "X-NF-Token": TOKEN }, body: JSON.stringify(body || {}) });
+};
+
+/* ------------------------------------------------------------------ charts (plain SVG) */
+function lineChart(series, { w = 520, h = 200, xLabel = "", yLabel = "", xs = null } = {}) {
+  const pad = { l: 44, r: 10, t: 10, b: 28 };
+  const all = series.flatMap((s) => s.values.filter((v) => v !== null && v !== undefined));
+  if (!all.length) return el("div", { class: "empty" }, "no data");
+  let lo = Math.min(...all), hi = Math.max(...all); if (lo === hi) { lo -= 1; hi += 1; }
+  const n = Math.max(...series.map((s) => s.values.length));
+  const X = (i) => pad.l + (n <= 1 ? 0 : (i / (n - 1)) * (w - pad.l - pad.r));
+  const Y = (v) => pad.t + (1 - (v - lo) / (hi - lo)) * (h - pad.t - pad.b);
+  const svg = sv("svg", { viewBox: `0 0 ${w} ${h}`, width: "100%", role: "img", "aria-label": yLabel || "line chart" });
+  for (let k = 0; k <= 4; k++) { const v = lo + (k / 4) * (hi - lo);
+    svg.append(sv("line", { x1: pad.l, x2: w - pad.r, y1: Y(v), y2: Y(v), stroke: "#232c3a" }), sv("text", { x: pad.l - 6, y: Y(v) + 3, "text-anchor": "end" }, f(v, Math.abs(hi - lo) < 1 ? 3 : 1))); }
+  const ticks = Math.min(n, 6);
+  for (let k = 0; k < ticks; k++) { const i = Math.round((k / Math.max(ticks - 1, 1)) * (n - 1));
+    svg.append(sv("text", { x: X(i), y: h - 12, "text-anchor": "middle" }, xs ? xs[i] : i + 1)); }
+  if (xLabel) svg.append(sv("text", { x: (w + pad.l) / 2, y: h - 1, "text-anchor": "middle" }, xLabel));
+  series.forEach((s, si) => {
+    let d = ""; s.values.forEach((v, i) => { if (v === null || v === undefined) return; d += (d ? "L" : "M") + X(i).toFixed(1) + "," + Y(v).toFixed(1); });
+    svg.append(sv("path", { d, fill: "none", stroke: s.color || COLORS[si], "stroke-width": s.width || 2, "stroke-dasharray": s.dash || "" }));
+    (s.marks || []).filter((i) => i >= 0).forEach((i) => svg.append(sv("circle", { cx: X(i), cy: Y(s.values[i]), r: 4, fill: s.color || COLORS[si] })));
+  });
+  return el("div", {}, svg, el("div", { class: "legend" }, series.map((s, si) => el("span", {}, el("i", { style: `background:${s.color || COLORS[si]}` }), s.name))));
+}
+function barChart(rows, { unit = "", color = COLORS[0], fmt = (v) => f(v, 4), base = 0 } = {}) {
+  const max = Math.max(...rows.map((r) => Math.abs(r.value - base)), 1e-12);
+  return el("table", {}, rows.map((r) => el("tr", {},
+    el("td", { style: "width:34%" }, r.label),
+    el("td", {}, el("div", { class: "bar", style: `width:${Math.max(1, (100 * Math.abs(r.value - base)) / max)}%;background:${r.color || color}` })),
+    el("td", { class: "num", style: "width:80px" }, fmt(r.value) + unit))));
+}
+function reliability(bins, { w = 260, h = 220 } = {}) {
+  const p = 30, svg = sv("svg", { viewBox: `0 0 ${w} ${h}`, width: "100%", style: "max-width:380px;display:block;margin:auto", role: "img", "aria-label": "reliability diagram" });
+  const X = (v) => p + v * (w - p - 8), Y = (v) => h - p - v * (h - p - 8);
+  svg.append(sv("rect", { x: p, y: 8, width: w - p - 8, height: h - p - 8, fill: "none", stroke: "#283244" }));
+  svg.append(sv("line", { x1: X(0), y1: Y(0), x2: X(1), y2: Y(1), stroke: "#3a465a", "stroke-dasharray": "4 3" }));
+  for (const b of bins) if (b.count) {
+    const r = Math.max(2.5, Math.min(9, Math.sqrt(b.count)));
+    svg.append(sv("circle", { cx: X(b.mean_predicted), cy: Y(b.observed_rate), r, fill: COLORS[0], "fill-opacity": .75 }, sv("title", {}, `predicted ${f(b.mean_predicted, 2)}, observed ${f(b.observed_rate, 2)}, n=${b.count}`)));
+  }
+  svg.append(sv("text", { x: w / 2 + 10, y: h - 6, "text-anchor": "middle" }, "mean predicted"), sv("text", { x: 10, y: h / 2, transform: `rotate(-90 10 ${h / 2})`, "text-anchor": "middle" }, "observed rate"));
+  return svg;
+}
+function confusion(cm, labels) {
+  const tot = cm.flat().reduce((a, b) => a + b, 0) || 1, mx = Math.max(...cm.flat(), 1);
+  return el("table", { class: "small", style: "width:auto" },
+    el("tr", {}, el("th", {}, "true \\ pred"), labels.map((l) => el("th", { class: "num" }, l))),
+    cm.map((row, i) => el("tr", {}, el("th", {}, labels[i]), row.map((v) => el("td", { class: "num", style: `background:rgba(106,168,255,${(0.08 + 0.6 * v / mx).toFixed(2)})` }, `${v} (${(100 * v / tot).toFixed(0)}%)`)))));
+}
+function scatter(points, { w = 520, h = 300 } = {}) {
+  const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], p = 16;
+  const svg = sv("svg", { viewBox: `0 0 ${w} ${h}`, width: "100%", role: "img", "aria-label": "cluster projection" });
+  svg.append(sv("rect", { x: 1, y: 1, width: w - 2, height: h - 2, fill: "none", stroke: "#283244", rx: 6 }));
+  for (const [a, b, c] of points) svg.append(sv("circle", { cx: p + ((a - x0) / (x1 - x0 || 1)) * (w - 2 * p), cy: h - p - ((b - y0) / (y1 - y0 || 1)) * (h - 2 * p), r: 2.6, fill: COLORS[c % COLORS.length], "fill-opacity": .8 }));
+  return svg;
+}
+function heat(rows, cols, val) {
+  return el("table", { class: "small" }, el("tr", {}, el("th", {}, "feature"), cols.map((c) => el("th", { class: "num" }, c))),
+    rows.map((r) => el("tr", {}, el("td", {}, r), cols.map((c, j) => { const v = val(r, j) || { jsd: null };
+      const tone = v.status === "critical" ? "239,107,107" : v.status === "warning" ? "232,180,76" : "92,197,138";
+      return el("td", { class: "num", style: `background:rgba(${tone},${v.jsd === null ? 0 : (0.12 + Math.min(v.jsd * 3, 0.6)).toFixed(2)})` }, v.jsd === null ? "–" : f(v.jsd)); }))));
+}
+const card = (title, ...kids) => el("div", { class: "card" }, el("h2", {}, title), ...kids);
+const stat = (label, value) => el("div", { class: "card" }, el("div", { class: "stat" }, value, el("small", {}, label)));
+
+/* ------------------------------------------------------------------ views */
+const VIEWS = {};
+VIEWS.overview = async () => {
+  const [o, runs, rels, labs] = await Promise.all([api("/overview"), api("/runs"), api("/releases"), api("/labs")]);
+  const ok = runs.filter((r) => r.state === "SUCCEEDED" && r.summary && r.summary.validation);
+  const best = ok.slice().sort((a, b) => b.summary.validation.roc_auc - a.summary.validation.roc_auc);
+  const KINDS = ["logistic", "graph", "forest", "tree", "majority"];
+  return el("div", { class: "grid" },
+    el("div", { class: "grid g4" }, stat("dataset versions", o.datasets), stat(`runs (${o.succeeded} succeeded)`, o.runs), stat("releases", o.releases), stat("lab runs", o.labs)),
+    el("div", { class: "grid g2" },
+      card("Validation ROC-AUC by run", ok.length ? barChart(best.slice(0, 12).map((r) => ({ label: `${r.model_kind} · ${r.id.slice(4, 12)}`, value: r.summary.validation.roc_auc, color: COLORS[KINDS.indexOf(r.model_kind) % COLORS.length] })), { fmt: (v) => f(v, 3), base: 0.5 }) : el("div", { class: "empty" }, "no runs yet: try nf demo"),
+        el("div", { class: "note" }, "Bars start at 0.5 (chance). Validation cohort only. The test cohort stays sealed until one chosen run opens it once.")),
+      card("Releases", rels.length ? el("table", {}, el("tr", {}, el("th", {}, "release"), el("th", {}, "model"), el("th", {}, "status"), el("th", { class: "num" }, "val AUC"), el("th", {}, "int8")),
+        rels.map((r) => el("tr", {}, el("td", { class: "mono" }, r.id), el("td", {}, `${r.summary.model_kind} (${r.summary.export_profile})`), el("td", {}, tag(r.status)), el("td", { class: "num" }, f(r.summary.val_roc_auc)), el("td", {}, r.summary.compression ? tag(r.summary.compression) : "–")))) : el("div", { class: "empty" }, "nothing exported yet"),
+        el("h3", {}, "Labs"), el("div", { class: "flex" }, labs.length ? labs.map((l) => tag(l.kind)) : el("span", { class: "muted small" }, "none yet")))));
+};
+
+VIEWS.data = async () => {
+  const ds = await api("/datasets");
+  if (!ds.length) return el("div", { class: "empty" }, "No datasets. Run nf demo or nf dataset import.");
+  const columns = (d) => el("table", {},
+    el("tr", {}, el("th", {}, "column"), el("th", {}, "type"), el("th", { class: "num" }, "missing"), el("th", { class: "num" }, "unique"), el("th", {}, "")),
+    Object.entries(d.profile.columns).map(([k, c]) => el("tr", {}, el("td", {}, k), el("td", {}, c.dtype), el("td", { class: "num" }, pct(c.missing_rate)),
+      el("td", { class: "num" }, c.unique), el("td", {}, c.identifier_suspect ? tag("warning") : k === d.schema.target ? tag("target") : ""))));
+  const split = (s) => el("div", { style: "margin-bottom:14px" },
+    el("div", { class: "flex" }, el("span", { class: "mono" }, s.id), tag(s.status), el("span", { class: "muted small" }, `holdout ${s.holdout_state} · excluded: ${(s.policy.exclude || []).join(", ") || "none"}`)),
+    (s.audit.findings || []).map((x) => el("div", { class: "note" }, `${x.level.toUpperCase()} ${x.code}: ${x.message}`)),
+    el("table", { class: "small" }, Object.entries(s.audit.distribution || {}).map(([role, v]) =>
+      el("tr", {}, el("td", {}, role), el("td", { class: "num" }, v.rows + " rows"), el("td", { class: "mono" }, JSON.stringify(v.labels))))));
+  return el("div", { class: "grid" }, ds.map((d) => el("div", { class: "grid g2" },
+    card(`${d.name} · ${d.id}`, el("p", { class: "muted small" }, `${d.n_rows} rows · target ${d.schema.target} · positive class ${d.schema.positive_class}`), columns(d)),
+    card("Splits and audits", d.splits.map(split)))));
+};
+
+let selRun = null;
+VIEWS.runs = async () => {
+  const runs = await api("/runs");
+  if (!runs.length) return el("div", { class: "empty" }, "No runs yet.");
+  const want = new URLSearchParams(location.search).get("run");
+  if (want && runs.find((r) => r.id === want)) selRun = selRun || want;
+  selRun = selRun && runs.find((r) => r.id === selRun) ? selRun : runs.filter((r) => r.state === "SUCCEEDED").slice(-1)[0]?.id || runs[0].id;
+  const detail = el("div", { class: "grid" }, el("div", { class: "empty" }, "Loading run…"));
+  const table = el("table", {}, el("tr", {}, el("th", {}, "run"), el("th", {}, "model"), el("th", {}, "state"), el("th", { class: "num" }, "AUC")),
+    runs.slice().reverse().map((r) => el("tr", { class: "pick" + (r.id === selRun ? " sel" : ""), onclick: () => { selRun = r.id; show("runs"); } },
+      el("td", { class: "mono" }, r.id.slice(4, 12)), el("td", {}, r.model_kind), el("td", {}, tag(r.state)), el("td", { class: "num" }, f(r.summary?.validation?.roc_auc)))));
+  runDetail(selRun).then((n) => detail.replaceChildren(...n)).catch((e) => detail.replaceChildren(el("div", { class: "err" }, e.message)));
+  return el("div", { class: "grid side" }, card(`Runs (${runs.length})`, el("div", { style: "max-height:72vh;overflow-y:auto;overflow-x:hidden" }, table)), detail);
+};
+async function runDetail(id) {
+  const r = await api("/runs/" + id);
+  const out = [];
+  const v = r.summary?.validation || {};
+  out.push(el("div", { class: "grid g4" }, stat("validation ROC-AUC", f(v.roc_auc)), stat("log loss", f(v.log_loss)), stat("macro F1", f(v.macro_f1)), stat("ECE", f(v.ece))));
+  const dec = r.summary?.decision || {};
+  const info = card(`Run ${r.id}`, el("div", { class: "flex" }, tag(r.state), tag(r.model_kind), el("span", { class: "muted small" }, `seed ${r.seed} · holdout ${r.holdout_state}`)),
+    el("p", { class: "small" }, `Decision rule: probability = sigmoid(logit / ${f(dec.temperature ?? 1, 3)}), positive at ≥ ${f(dec.threshold ?? 0.5, 2)} (threshold ${dec.threshold_selected_on || "fixed"}).`),
+    r.error ? el("div", { class: "note err" }, `${r.error.error}: ${r.error.message}`) : null,
+    el("details", {}, el("summary", { class: "muted small" }, "experiment spec"), el("pre", { class: "mono" }, JSON.stringify(r.spec, null, 1))));
+  out.push(el("div", { class: "grid g2" }, info,
+    r.validation_report ? card("Confusion matrix (validation)", confusion(r.validation_report.confusion_matrix, r.validation_report.label_order)) : el("div")));
+  const charts = [];
+  if (r.history) charts.push(card("Learning curve", lineChart([{ name: "train loss", values: r.history.map((h) => h.train_loss) }, { name: "validation loss", values: r.history.map((h) => h.val_loss), marks: r.summary?.best_epoch ? [r.summary.best_epoch - 1] : [] }], { xLabel: "epoch" })));
+  if (r.validation_report) charts.push(card("Reliability (validation)", reliability(r.validation_report.calibration.bins), el("div", { class: "note" }, `ECE ${f(r.validation_report.calibration.ece)} · dots sized by count`)));
+  if (r.threshold && r.threshold.curve) charts.push(card(`Threshold choice (${r.threshold.objective} on validation)`, lineChart([{ name: r.threshold.objective, values: r.threshold.curve.map((c) => c.score), marks: [r.threshold.curve.findIndex((c) => Math.abs(c.threshold - r.threshold.threshold) < 1e-9)] }], { xs: r.threshold.curve.map((c) => c.threshold.toFixed(2)), xLabel: "threshold" })));
+  if (["tree", "forest"].includes(r.model_kind) && r.state === "SUCCEEDED") {
+    const holder = card("Exact TreeSHAP (validation)", el("div", { class: "empty" }, "computing…"));
+    api(`/runs/${id}/shap`).then((s) => holder.replaceChildren(el("h2", {}, "Exact TreeSHAP (validation)"),
+      barChart(s.global.map((g) => ({ label: g.feature, value: g.mean_abs_shap }))),
+      el("div", { class: "note" }, `${s.rows} rows · base ${f(s.base_value, 4)} · additivity gap ${s.additivity_max_gap.toExponential(1)} · ${s.caution}`))).catch((e) => holder.append(el("div", { class: "err" }, e.message)));
+    charts.push(holder);
+  }
+  if (r.final_test) charts.push(card("Final test (opened once)", el("p", {}, `ROC-AUC ${f(r.final_test.roc_auc)} · log loss ${f(r.final_test.log_loss)} · macro F1 ${f(r.final_test.macro_f1)} on ${r.final_test.n} rows`), confusion(r.final_test.confusion_matrix, r.final_test.label_order)));
+  if (r.summary?.layers) charts.push(card("Compiled graph", el("table", { class: "small" }, el("tr", {}, el("th", {}, "node"), el("th", {}, "op"), el("th", {}, "shape"), el("th", { class: "num" }, "params")),
+    r.summary.layers.map((l) => el("tr", {}, el("td", {}, l.id), el("td", {}, l.op), el("td", { class: "mono" }, "(" + l.shape.join(", ") + ")"), el("td", { class: "num" }, l.params.toLocaleString()))))));
+  out.push(el("div", { class: "grid g2" }, charts));
+  return out;
+}
+
+VIEWS.compare = async () => {
+  const runs = (await api("/runs")).filter((r) => r.state === "SUCCEEDED");
+  if (runs.length < 2) return el("div", { class: "empty" }, "Need two succeeded runs.");
+  const opt = (s) => el("select", {}, runs.map((r) => { const o = el("option", { value: r.id }, `${r.id} · ${r.model_kind}`); if (r.id === s) o.selected = true; return o; }));
+  const a = opt(runs[1].id), b = opt(runs[0].id), out = el("div", {});
+  const go = async () => { out.replaceChildren(el("div", { class: "muted" }, "bootstrapping…"));
+    try { const c = await api(`/compare?a=${a.value}&b=${b.value}`);
+      if (!c.comparable) return out.replaceChildren(el("div", { class: "note err" }, "Not comparable: " + c.reasons.join("; ")));
+      out.replaceChildren(el("p", { class: "muted small" }, `${c.rows} shared validation rows · paired bootstrap, 95% interval`),
+        el("table", {}, el("tr", {}, el("th", {}, "metric"), el("th", { class: "num" }, "A − B"), el("th", {}, "95% interval"), el("th", {}, "verdict")),
+          c.results.map((x) => el("tr", {}, el("td", {}, x.metric), el("td", { class: "num" }, x.delta === undefined ? "–" : (x.delta >= 0 ? "+" : "") + f(x.delta, 4)), el("td", { class: "mono" }, x.ci95 ? `[${f(x.ci95[0], 4)}, ${f(x.ci95[1], 4)}]` : x.status), el("td", {}, x.verdict || "")))));
+    } catch (e) { out.replaceChildren(el("div", { class: "err" }, e.message)); } };
+  a.onchange = go; b.onchange = go; go();
+  return card("Compare two runs", el("div", { class: "flex" }, el("label", {}, "A ", a), el("label", {}, "B ", b)), out);
+};
+
+VIEWS.search = async () => {
+  const studies = await api("/studies");
+  if (!studies.length) return el("div", { class: "empty" }, "No studies. Try nf search create … or nf demo.");
+  return el("div", { class: "grid" }, studies.map((s) => {
+    const done = s.trials.filter((t) => t.intermediate && t.intermediate.length);
+    return el("div", { class: "grid g2" },
+      card(`Study ${s.id} · ${s.config.family}`, el("p", { class: "small muted" }, `${s.config.objective} on ${s.config.cohort} · ${s.config.n_trials} trials · pruner ${s.config.pruner} · ${s.config.sampler}`),
+        el("table", {}, el("tr", {}, el("th", {}, "#"), el("th", {}, "state"), el("th", { class: "num" }, s.config.objective), el("th", {}, "params")),
+          s.trials.map((t) => el("tr", {}, el("td", {}, t.number), el("td", {}, tag(t.state)), el("td", { class: "num" }, f(t.value, 4)), el("td", { class: "mono" }, JSON.stringify(t.params)))))),
+      card("Validation loss per trial", done.length ? lineChart(done.map((t, i) => ({ name: `#${t.number} ${t.state.toLowerCase()}`, values: t.intermediate, color: t.state === "PRUNED" ? "#8a6a3a" : COLORS[i % COLORS.length], dash: t.state === "PRUNED" ? "4 3" : "" })), { xLabel: "epoch" }) : el("div", { class: "empty" }, "no learning curves (classical trials have none)"),
+        el("div", { class: "note" }, "Pruned trials stop once their validation loss is above the median of completed trials at the same epoch.")));
+  }));
+};
+
+VIEWS.jobs = async () => {
+  const [js, exps, o] = await Promise.all([api("/jobs"), api("/experiments"), api("/overview")]);
+  const sel = el("select", { "aria-label": "experiment" }, exps.map((e) => el("option", { value: e.id }, `${e.id} · ${e.model}`)));
+  const msg = el("span", { class: "small muted" });
+  const queue = el("button", { class: "act", onclick: async () => { try { const j = await post("/jobs", { experiment_id: sel.value }); msg.textContent = `queued ${j.id}`; setTimeout(() => show("jobs"), 600); } catch (e) { msg.textContent = e.message; } } }, "Queue training");
+  return el("div", { class: "grid" },
+    card("Queue a training job", exps.length ? el("div", { class: "flex" }, sel, queue, msg) : el("div", { class: "muted" }, "Create an experiment first."),
+      el("div", { class: "note" }, o.worker ? "The background worker is on: queued jobs start within a second." : "Jobs wait until a worker runs: start nf worker, or nf serve --worker.")),
+    card(`Jobs (${js.length})`, js.length ? el("table", {}, el("tr", {}, el("th", {}, "job"), el("th", {}, "kind"), el("th", {}, "state"), el("th", { class: "num" }, "attempts"), el("th", { class: "num" }, "fencing token"), el("th", {}, "result"), el("th", {}, "")),
+      js.map((j) => el("tr", {}, el("td", { class: "mono" }, j.id), el("td", {}, j.kind), el("td", {}, tag(j.state)), el("td", { class: "num" }, j.attempts), el("td", { class: "num" }, j.lease_token),
+        el("td", { class: "small" }, j.error ? `${j.error.error}: ${(j.error.message || "").slice(0, 70)}` : j.result ? (j.result.run_id || JSON.stringify(j.result).slice(0, 70)) : ""),
+        el("td", {}, ["QUEUED", "RUNNING"].includes(j.state) ? el("button", { class: "act ghost", onclick: async () => { await post(`/jobs/${j.id}/cancel`); show("jobs"); } }, "Cancel") : null)))) : el("div", { class: "empty" }, "queue is empty")));
+};
+
+VIEWS.releases = async () => {
+  const rels = await api("/releases");
+  if (!rels.length) return el("div", { class: "empty" }, "No releases. nf model export RUN");
+  return el("div", { class: "grid" }, rels.map((r) => {
+    const m = r.manifest, kids = [];
+    kids.push(card(`Release ${r.id}`, el("div", { class: "flex" }, tag(r.status), tag(m.export_profile || "onnx"), el("span", { class: "muted small" }, `${m.model_kind} · run ${m.lineage.run_id}`)),
+      el("table", { class: "small" }, [["threshold", f(m.threshold, 2)], ["temperature", f(m.temperature ?? 1, 3)], ["parity", `${m.parity.runtime}: max |Δlogit| ${Number(m.parity.max_abs_logit_diff).toExponential(1)}, flips ${m.parity.decision_flips}`],
+        ["validation", `ROC-AUC ${f(m.evaluation.validation.roc_auc)} · log loss ${f(m.evaluation.validation.log_loss)}`], ["test", m.evaluation.test ? `ROC-AUC ${f(m.evaluation.test.roc_auc)} (opened once)` : "sealed"], ["dataset", m.lineage.dataset_version], ["split", m.lineage.split_id]].map(([k, v]) => el("tr", {}, el("th", {}, k), el("td", {}, v))))));
+    if (r.drift.length) { const cols = r.drift.map((d) => "w" + d.window_no), feats = Object.keys(r.drift[0].report.features);
+      kids.push(card("Drift (JSD vs training reference)", heat(feats, cols, (feat, j) => r.drift[j].report.features[feat]),
+        el("div", { class: "note" }, "Alerts: " + (r.drift.map((d) => d.report.alerts.length ? `w${d.window_no}: ${d.report.alerts.join(", ")}` : null).filter(Boolean).join(" · ") || "none") + ". Two consecutive windows over the warning line raise an alert; nothing retrains itself."))); }
+    if (r.compression.length) kids.push(card("INT8 compression candidates", el("table", { class: "small" }, el("tr", {}, el("th", {}, "method"), el("th", {}, "decision"), el("th", { class: "num" }, "size"), el("th", { class: "num" }, "metric float → int8"), el("th", { class: "num" }, "flips"), el("th", { class: "num" }, "latency ms")),
+      r.compression.map((c) => el("tr", {}, el("td", {}, c.method), el("td", {}, tag(c.decision)), el("td", { class: "num" }, "×" + c.size_bytes.ratio), el("td", { class: "num" }, `${f(c.float_metric, 4)} → ${f(c.int8_metric, 4)}`), el("td", { class: "num" }, c.decision_flips), el("td", { class: "num" }, `${f(c.latency.float.median_ms, 3)} → ${f(c.latency.int8.median_ms, 3)}`)))), el("div", { class: "note" }, "Latency is this machine only.")));
+    const joins = r.batches.flatMap((b) => b.label_joins.map((j) => ({ b, j })));
+    if (joins.length) kids.push(card("Delayed labels", el("table", { class: "small" }, el("tr", {}, el("th", {}, "batch"), el("th", { class: "num" }, "matched"), el("th", { class: "num" }, "coverage"), el("th", { class: "num" }, "live AUC"), el("th", { class: "num" }, "val AUC"), el("th", {}, "alert")),
+      joins.map(({ b, j }) => el("tr", {}, el("td", { class: "mono" }, b.id), el("td", { class: "num" }, `${j.counts.matched}/${j.counts.received}`), el("td", { class: "num" }, pct(j.coverage)), el("td", { class: "num" }, f(j.metrics?.roc_auc)), el("td", { class: "num" }, f(j.validation?.roc_auc)), el("td", {}, j.alert ? tag("critical") : tag("ok"))))),
+      el("div", { class: "note" }, "Unknown rows, duplicates and conflicting labels are counted and skipped, never guessed.")));
+    return el("div", { class: "grid g2" }, kids);
+  }));
+};
+
+VIEWS.labs = async () => {
+  const labs = await api("/labs");
+  if (!labs.length) return el("div", { class: "empty" }, "No lab runs. nf lab cluster | forecast | images");
+  const last = (k) => labs.filter((l) => l.kind === k).slice(-1)[0];
+  const out = [];
+  const c = last("cluster");
+  if (c) { const x = c.result;
+    out.push(el("div", { class: "grid g2" },
+      card(`K-means · k=${x.k} · ${c.id}`, scatter(x.projection.points), el("div", { class: "note" }, `${x.projection.note}; explained variance ${x.projection.explained_variance.map((v) => pct(v)).join(" + ")}. ${x.caution}.`)),
+      card("Choosing k", lineChart([{ name: "silhouette", values: x.sweep.map((s) => s.silhouette) }], { xs: x.sweep.map((s) => "k=" + s.k) }),
+        el("table", { class: "small" }, [["sizes", x.sizes.join(" / ")], ["silhouette", f(x.silhouette.value) + " (" + (x.silhouette.method || x.silhouette.reason) + ")"], ["seed stability", `min ARI ${f(x.stability.min_ari)} over seeds ${x.stability.seeds.join(", ")}`]].map(([k, v]) => el("tr", {}, el("th", {}, k), el("td", {}, v)))))));
+  }
+  const fc = last("forecast");
+  if (fc) { const x = fc.result, p = x.plot;
+    out.push(el("div", { class: "grid g2" },
+      card(`Forecast · horizon ${x.horizon} · ${fc.id}`, lineChart([{ name: "actual", values: p.actual, color: "#e6e9ef", width: 1.5 }, { name: "seasonal naive", values: p.seasonal_naive, dash: "3 3", color: COLORS[3] }, { name: "lagged ridge", values: p.lagged_ridge, color: COLORS[0] }, { name: "GRU", values: p.gru, color: COLORS[1] }], { xs: p.dates.map((d) => d.slice(5)) }),
+        el("div", { class: "note" }, `Last ${p.dates.length} test targets. Cohorts by label time with a ${x.embargo_steps}-step embargo; training reads nothing after index ${x.leakage_check.train_last_index_read}.`)),
+      card("Errors by model", el("table", {}, el("tr", {}, el("th", {}, "model"), el("th", { class: "num" }, "val MAE"), el("th", { class: "num" }, "test MAE"), el("th", { class: "num" }, "test RMSE"), el("th", { class: "num" }, "test MAPE")),
+        Object.entries(x.results).map(([k, v]) => el("tr", {}, el("td", {}, k + (k === x.chosen_on_validation ? " ✓" : "")), el("td", { class: "num" }, f(v.validation.mae, 2)), el("td", { class: "num" }, f(v.test.mae, 2)), el("td", { class: "num" }, f(v.test.rmse, 2)), el("td", { class: "num" }, f(v.test.mape_pct, 2) + "%")))),
+        el("div", { class: "note" }, `✓ = chosen on validation. GRU: ${x.gru.params} parameters, ${x.gru.epochs_run} epochs, early-stopped on validation.`))));
+  }
+  const im = last("images");
+  if (im) { const x = im.result;
+    out.push(el("div", { class: "grid g2" },
+      card(`Image CNN · ${im.id}`, el("div", { class: "gallery" }, x.gallery.map((g) => el("figure", {}, el("img", { src: `/api/v1/labs/${im.id}/files/gallery/${g.name}`, alt: `${g.label} example` }), el("figcaption", {}, `${g.label} · ${g.role}`)))),
+        el("div", { class: "note" }, `${x.images} images · duplicate audit ${x.duplicate_audit.status} (${x.duplicate_audit.crossing_roles.length} crossing, repaired → ${x.duplicate_audit_after_repair.status}) · train-only normalisation and flips · repeatable per seed: ${x.augmentation.repeatable_per_seed}`),
+        lineChart([{ name: "train loss", values: x.history.map((h) => h.train_loss) }, { name: "val loss", values: x.history.map((h) => h.val_loss) }], { xLabel: "epoch", h: 160 })),
+      card("Test confusion and export", confusion(x.metrics.test.confusion, x.classes),
+        el("table", { class: "small", style: "margin-top:10px" }, [["test accuracy", f(x.metrics.test.accuracy)], ["majority baseline (val)", f(x.metrics.majority_baseline_validation_accuracy)], ["ONNX parity", `max |Δlogit| ${Number(x.onnx_parity.max_abs_logit_diff).toExponential(1)}, flips ${x.onnx_parity.decision_flips}`],
+          ["INT8 static", x.compression ? `×${x.compression.size_bytes.ratio} size, accuracy ${f(x.compression.float_metric)} → ${f(x.compression.int8_metric)}, ${x.compression.decision}` : "–"]].map(([k, v]) => el("tr", {}, el("th", {}, k), el("td", {}, v)))))));
+  }
+  return el("div", { class: "grid" }, out);
+};
+
+const SAMPLE_GRAPH = { nodes: [{ id: "x", op: "Input" }, { id: "fc1", op: "Linear", in: ["x"], out_features: 64 }, { id: "act1", op: "ReLU", in: ["fc1"] },
+  { id: "fc2", op: "Linear", in: ["act1"], out_features: 64 }, { id: "act2", op: "ReLU", in: ["fc2"] }, { id: "skip", op: "Add", in: ["act1", "act2"] },
+  { id: "out", op: "Linear", in: ["skip"], out_features: 1 }], output: "out", head: "binary" };
+VIEWS.graph = async () => {
+  const ta = el("textarea", { "aria-label": "graph JSON" }); ta.value = JSON.stringify(SAMPLE_GRAPH, null, 1);
+  const shape = el("input", { value: "15", size: 10, "aria-label": "input shape" });
+  const out = el("div", {}, el("div", { class: "empty" }, "Press Check to compile the graph without allocating tensors."));
+  const run = async () => { try {
+      const r = await post("/graph/check", { graph: JSON.parse(ta.value), input_shape: shape.value.split(",").map((s) => parseInt(s.trim(), 10)) });
+      out.replaceChildren(el("div", { class: "flex" }, tag("ok"), el("span", {}, `${r.params.toLocaleString()} parameters · output ${r.output_shape.join("×")}`)),
+        el("table", { class: "small" }, el("tr", {}, el("th", {}, "node"), el("th", {}, "op"), el("th", {}, "inputs"), el("th", {}, "shape"), el("th", { class: "num" }, "params")),
+          r.layers.map((l) => el("tr", {}, el("td", {}, l.id), el("td", {}, l.op), el("td", { class: "mono" }, l.in.join(", ")), el("td", { class: "mono" }, "(" + l.shape.join(", ") + ")"), el("td", { class: "num" }, l.params.toLocaleString())))));
+    } catch (e) { out.replaceChildren(el("div", { class: "note err" }, e.message)); } };
+  if (new URLSearchParams(location.search).get("autocheck")) setTimeout(run, 0);
+  return el("div", { class: "grid g2" },
+    card("Model graph (JSON)", ta, el("div", { class: "flex", style: "margin-top:8px" }, el("label", {}, "input shape ", shape), el("button", { class: "act", onclick: run }, "Check"))),
+    card("Compiler output", out, el("div", { class: "note" }, "Ops: Input, Linear, ReLU, GELU, Dropout, BatchNorm, Add, Concat, Conv2d, MaxPool2d, Flatten, GRU. Heads: binary, regression, multiclass.")));
+};
+
+const TABS = [["overview", "Overview"], ["data", "Data"], ["runs", "Runs"], ["compare", "Compare"], ["search", "Search"], ["jobs", "Jobs"], ["releases", "Releases"], ["labs", "Labs"], ["graph", "Graph check"]];
+async function show(name) {
+  history.replaceState(null, "", location.pathname + location.search + "#" + name);
+  for (const b of document.querySelectorAll("#tabs button")) b.setAttribute("aria-selected", String(b.dataset.tab === name));
+  try { $("#view").replaceChildren(await VIEWS[name]()); } catch (e) { $("#view").replaceChildren(el("div", { class: "empty err" }, "Could not load: " + e.message)); }
+}
+for (const [k, label] of TABS) $("#tabs").append(el("button", { role: "tab", "data-tab": k, onclick: () => show(k) }, label));
+api("/health").then((h) => { $("#status").textContent = `v${h.version} · workspace ${h.workspace} · loopback only${h.worker ? " · worker on" : ""}`; }).catch(() => {});
+const start = location.hash.slice(1);
+show(start in VIEWS ? start : "overview");
+</script>
+</body>
+</html>

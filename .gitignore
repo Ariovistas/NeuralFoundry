@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+# local workspaces created by `nf init` / `nf demo`
+.neuralfoundry/
+nf-workspace/
+demo-output/
+.ruff_cache/
+ci-workspace/
+ws/
+*.tar.gz
+demo-workspace/

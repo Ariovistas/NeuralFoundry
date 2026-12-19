@@ -1,0 +1,75 @@
+{
+  "nodes": [
+    {
+      "id": "x",
+      "op": "Input"
+    },
+    {
+      "id": "conv1",
+      "op": "Conv2d",
+      "in": [
+        "x"
+      ],
+      "out_channels": 16,
+      "kernel_size": 3,
+      "padding": 1
+    },
+    {
+      "id": "relu1",
+      "op": "ReLU",
+      "in": [
+        "conv1"
+      ]
+    },
+    {
+      "id": "pool1",
+      "op": "MaxPool2d",
+      "in": [
+        "relu1"
+      ],
+      "kernel_size": 2
+    },
+    {
+      "id": "conv2",
+      "op": "Conv2d",
+      "in": [
+        "pool1"
+      ],
+      "out_channels": 32,
+      "kernel_size": 3,
+      "padding": 1
+    },
+    {
+      "id": "relu2",
+      "op": "ReLU",
+      "in": [
+        "conv2"
+      ]
+    },
+    {
+      "id": "pool2",
+      "op": "MaxPool2d",
+      "in": [
+        "relu2"
+      ],
+      "kernel_size": 2
+    },
+    {
+      "id": "flat",
+      "op": "Flatten",
+      "in": [
+        "pool2"
+      ]
+    },
+    {
+      "id": "logit",
+      "op": "Linear",
+      "in": [
+        "flat"
+      ],
+      "out_features": 1
+    }
+  ],
+  "output": "logit",
+  "head": "binary"
+}

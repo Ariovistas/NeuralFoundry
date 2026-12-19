@@ -1,0 +1,64 @@
+{
+  "nodes": [
+    {
+      "id": "x",
+      "op": "Input"
+    },
+    {
+      "id": "dense1",
+      "op": "Linear",
+      "in": [
+        "x"
+      ],
+      "out_features": 64
+    },
+    {
+      "id": "relu1",
+      "op": "ReLU",
+      "in": [
+        "dense1"
+      ]
+    },
+    {
+      "id": "drop1",
+      "op": "Dropout",
+      "in": [
+        "relu1"
+      ],
+      "p": 0.1
+    },
+    {
+      "id": "dense2",
+      "op": "Linear",
+      "in": [
+        "drop1"
+      ],
+      "out_features": 32
+    },
+    {
+      "id": "relu2",
+      "op": "ReLU",
+      "in": [
+        "dense2"
+      ]
+    },
+    {
+      "id": "drop2",
+      "op": "Dropout",
+      "in": [
+        "relu2"
+      ],
+      "p": 0.1
+    },
+    {
+      "id": "logit",
+      "op": "Linear",
+      "in": [
+        "drop2"
+      ],
+      "out_features": 1
+    }
+  ],
+  "output": "logit",
+  "head": "binary"
+}
