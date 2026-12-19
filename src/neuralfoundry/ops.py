@@ -11,7 +11,7 @@ import shutil
 import sqlite3
 import tarfile
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import numpy as np
 
@@ -278,7 +278,7 @@ def backup(ws: Workspace, dest: Path) -> dict:
         for sub in ("objects", "exports"):
             for p in sorted((ws.root / sub).rglob("*")):
                 if p.is_file():
-                    files[str(p.relative_to(ws.root))] = sha256_file(p)
+                    files[p.relative_to(ws.root).as_posix()] = sha256_file(p)
         manifest = {"format": "neuralfoundry-backup", "version": 1, "schema_version": SCHEMA_VERSION,
                     "created_at": utc_now(), "files": files}
         mpath = Path(d) / "backup_manifest.json"
@@ -303,8 +303,10 @@ def restore(archive: Path, root: Path) -> dict:
     with tarfile.open(archive, "r:gz") as tar:
         members = tar.getmembers()
         for m in members:
-            p = Path(m.name)
-            if p.is_absolute() or ".." in p.parts or not (m.isfile() or m.isdir()):
+            # Check both path flavours so "/x", "C:\\x" and "..\\x" are refused on every OS.
+            posix, win = PurePosixPath(m.name), PureWindowsPath(m.name)
+            if (posix.is_absolute() or win.drive or win.root or ".." in posix.parts or ".." in win.parts
+                    or not (m.isfile() or m.isdir())):
                 raise Corrupt(f"unsafe member in backup: {m.name!r}")
         try:
             mf = tar.extractfile("backup_manifest.json")

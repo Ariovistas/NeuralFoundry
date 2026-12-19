@@ -253,6 +253,8 @@ def _tar(path, members):
     ({"../evil.txt": b"x"}, "unsafe"),
     ({"/abs.txt": b"x"}, "unsafe"),
     ({"objects/aa": b"x"}, "manifest"),
+    ({"C:/evil.txt": b"x"}, "unsafe"),
+    ({"..\\evil.txt": b"x"}, "unsafe"),
 ])
 def test_restore_rejects_hostile_archives(tmp_path, members, msg):
     _tar(tmp_path / "bad.tar.gz", members)
